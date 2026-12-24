@@ -1,7 +1,7 @@
-package com.literandltx.jwtoauthdemo.controller;
+package com.literandltx.jwtoauthdemo.controller.mock;
 
-import com.literandltx.jwtoauthdemo.dto.ApiResponseDto;
-import com.literandltx.jwtoauthdemo.dto.MessageResponseDto;
+import com.literandltx.jwtoauthdemo.dto.mock.ApiResponseDto;
+import com.literandltx.jwtoauthdemo.dto.mock.MessageResponseDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

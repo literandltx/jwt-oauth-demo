@@ -1,4 +1,4 @@
-package com.literandltx.jwtoauthdemo.dto;
+package com.literandltx.jwtoauthdemo.dto.register;
 
 public record RegisterRequestDto(
         String name,
