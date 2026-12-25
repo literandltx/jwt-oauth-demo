@@ -1,6 +1,7 @@
 package com.literandltx.jwtoauthdemo.security;
 
-import com.literandltx.jwtoauthdemo.security.generator.AccessTokenGenerator;
+import com.literandltx.jwtoauthdemo.security.util.AccessTokenGenerator;
+import com.literandltx.jwtoauthdemo.security.util.SecurityConstants;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

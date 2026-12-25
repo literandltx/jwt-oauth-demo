@@ -1,4 +1,4 @@
-package com.literandltx.jwtoauthdemo.security;
+package com.literandltx.jwtoauthdemo.security.util;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

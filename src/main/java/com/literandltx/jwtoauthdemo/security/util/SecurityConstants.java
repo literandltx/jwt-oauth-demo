@@ -1,4 +1,4 @@
-package com.literandltx.jwtoauthdemo.security;
+package com.literandltx.jwtoauthdemo.security.util;
 
 public final class SecurityConstants {
 

@@ -1,4 +1,4 @@
-package com.literandltx.jwtoauthdemo.security.generator;
+package com.literandltx.jwtoauthdemo.security.util;
 
 import org.springframework.stereotype.Component;
 import java.security.SecureRandom;

@@ -1,6 +1,8 @@
-package com.literandltx.jwtoauthdemo.security.generator;
+package com.literandltx.jwtoauthdemo.security.util;
 
 import com.literandltx.jwtoauthdemo.config.env.JwtConfig;
+import com.literandltx.jwtoauthdemo.model.Role;
+import com.literandltx.jwtoauthdemo.model.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
@@ -9,6 +11,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import javax.xml.crypto.Data;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.function.Function;
@@ -22,11 +25,24 @@ public class AccessTokenGenerator {
         this.secret = Keys.hmacShaKeyFor(jwtConfig.secret().getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateAccessToken(String username, long expirationMillis) {
+    public String generateAccessToken(User user, long expirationMillis) {
+        if (user == null || user.getId() == null || user.getEmail() == null) {
+            throw new IllegalArgumentException("User id and email are required to generate token");
+        }
+
+        Role primaryRole = user.getRoles().stream()
+                .filter(role -> !role.isDeleted())
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("User has no active roles assigned"));
+
+        long currentTimeMillis = System.currentTimeMillis();
+
         return Jwts.builder()
-                .subject(username)
-                .issuedAt(new Date(System.currentTimeMillis()))
-                .expiration(new Date(System.currentTimeMillis() + expirationMillis))
+                .subject(user.getId().toString())
+                .claim("email", user.getEmail())
+                .claim("role", primaryRole.getName())
+                .issuedAt(new Date(currentTimeMillis))
+                .expiration(new Date(currentTimeMillis + expirationMillis))
                 .signWith(secret)
                 .compact();
     }

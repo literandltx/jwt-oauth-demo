@@ -14,8 +14,9 @@ import com.literandltx.jwtoauthdemo.model.User;
 import com.literandltx.jwtoauthdemo.repository.RefreshTokenRepository;
 import com.literandltx.jwtoauthdemo.repository.RoleRepository;
 import com.literandltx.jwtoauthdemo.repository.UserRepository;
-import com.literandltx.jwtoauthdemo.security.generator.AccessTokenGenerator;
-import com.literandltx.jwtoauthdemo.security.generator.RefreshTokenGenerator;
+import com.literandltx.jwtoauthdemo.security.util.AccessTokenGenerator;
+import com.literandltx.jwtoauthdemo.security.util.RefreshTokenGenerator;
+import com.literandltx.jwtoauthdemo.security.util.TokenHashUtil;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -83,7 +84,7 @@ public class AuthenticationService {
                 });
 
         String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
-        String accessTokenString = accessTokenGenerator.generateAccessToken(user.getUsername(), jwtConfig.expiration());
+        String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
 
         log.info("Attempting refresh and access tokens generation: {}", username);
 

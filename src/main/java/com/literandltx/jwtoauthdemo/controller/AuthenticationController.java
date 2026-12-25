@@ -9,7 +9,7 @@ import com.literandltx.jwtoauthdemo.dto.login.LoginResponseDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterRequestDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterResponseDto;
 import com.literandltx.jwtoauthdemo.security.AuthenticationService;
-import com.literandltx.jwtoauthdemo.security.SecurityConstants;
+import com.literandltx.jwtoauthdemo.security.util.SecurityConstants;
 import jakarta.validation.Valid;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
