@@ -98,6 +98,11 @@ public class User implements UserDetails {
         return email;
     }
 
+    @Override
+    public boolean isEnabled() {
+        return !isDeleted;
+    }
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
