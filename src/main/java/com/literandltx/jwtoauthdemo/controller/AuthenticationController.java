@@ -39,14 +39,7 @@ public class AuthenticationController {
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDto> login(@RequestBody @Valid LoginRequestDto requestDto) {
         AuthTokenDto tokens = authenticationService.login(requestDto);
-
-        ResponseCookie cookie = ResponseCookie.from(SecurityConstants.REFRESH_TOKEN_COOKIE_NAME, tokens.refreshToken())
-                .httpOnly(true)
-                .secure(webPropertiesConfig.cookie().secure())
-                .path("/api/auth")
-                .sameSite(webPropertiesConfig.cookie().sameSite())
-                .maxAge(Duration.ofMillis(jwtConfig.refresh().expiration()))
-                .build();
+        ResponseCookie cookie = refreshCookie(tokens.refreshToken(), refreshTtl());
 
         LoginResponseDto response = new LoginResponseDto(tokens.accessToken());
         return ResponseEntity.ok()
@@ -59,14 +52,7 @@ public class AuthenticationController {
             @CookieValue(name = SecurityConstants.REFRESH_TOKEN_COOKIE_NAME) String refreshToken
     ) {
         AuthTokenDto tokens = authenticationService.refresh(refreshToken);
-
-        ResponseCookie cookie = ResponseCookie.from(SecurityConstants.REFRESH_TOKEN_COOKIE_NAME, tokens.refreshToken())
-                .httpOnly(true)
-                .secure(webPropertiesConfig.cookie().secure())
-                .path("/api/auth")
-                .sameSite(webPropertiesConfig.cookie().sameSite())
-                .maxAge(Duration.ofMillis(jwtConfig.refresh().expiration()))
-                .build();
+        ResponseCookie cookie = refreshCookie(tokens.refreshToken(), refreshTtl());
 
         LoginResponseDto response = new LoginResponseDto(tokens.accessToken());
         return ResponseEntity.ok()
@@ -75,14 +61,38 @@ public class AuthenticationController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
-        return null;
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = SecurityConstants.REFRESH_TOKEN_COOKIE_NAME, required = false) String refreshToken
+    ) {
+        if (refreshToken != null) {
+            authenticationService.logout(refreshToken);
+        }
+
+        ResponseCookie cookie = refreshCookie("", Duration.ZERO);
+
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .build();
     }
 
     @GetMapping("/me")
 //    public ResponseEntity<AuthResponseDto> me() {
     public ResponseEntity<String> me() {
         return ResponseEntity.ok().body("me");
+    }
+
+    private ResponseCookie refreshCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(SecurityConstants.REFRESH_TOKEN_COOKIE_NAME, value)
+                .httpOnly(true)
+                .secure(webPropertiesConfig.cookie().secure())
+                .sameSite(webPropertiesConfig.cookie().sameSite())
+                .path("/api/auth")
+                .maxAge(maxAge)
+                .build();
+    }
+
+    private Duration refreshTtl() {
+        return Duration.ofMillis(jwtConfig.refresh().expiration());
     }
 
 }

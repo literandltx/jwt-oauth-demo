@@ -3,7 +3,6 @@ package com.literandltx.jwtoauthdemo.security;
 import com.literandltx.jwtoauthdemo.config.env.JwtConfig;
 import com.literandltx.jwtoauthdemo.dto.AuthTokenDto;
 import com.literandltx.jwtoauthdemo.dto.login.LoginRequestDto;
-import com.literandltx.jwtoauthdemo.dto.login.LoginResponseDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterRequestDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterResponseDto;
 import com.literandltx.jwtoauthdemo.exception.custom.TokenRefreshException;
@@ -20,6 +19,7 @@ import com.literandltx.jwtoauthdemo.security.util.AccessTokenGenerator;
 import com.literandltx.jwtoauthdemo.security.util.RefreshTokenGenerator;
 import com.literandltx.jwtoauthdemo.security.util.TokenHashUtil;
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -29,9 +29,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.util.Optional;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -137,8 +134,16 @@ public class AuthenticationService {
         return new AuthTokenDto(accessTokenString, newRefreshTokenRaw);
     }
 
-    public void logout() {
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        String hashRefreshToken = TokenHashUtil.sha256(rawRefreshToken);
 
+        refreshTokenRepository.findByTokenHash(hashRefreshToken)
+                .filter(token -> !token.isRevoked())
+                .ifPresent(token -> {
+                    token.setRevoked(true);
+                    log.info("Logout succeeded: userId={}", token.getUser().getId());
+                });
     }
 
     private void checkEmailAvailability(String email) {
