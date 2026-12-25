@@ -1,20 +1,35 @@
 package com.literandltx.jwtoauthdemo.controller;
 
+import com.literandltx.jwtoauthdemo.config.env.JwtConfig;
+import com.literandltx.jwtoauthdemo.config.env.WebPropertiesConfig;
 import com.literandltx.jwtoauthdemo.dto.AuthResponseDto;
+import com.literandltx.jwtoauthdemo.dto.AuthTokenDto;
+import com.literandltx.jwtoauthdemo.dto.login.LoginRequestDto;
+import com.literandltx.jwtoauthdemo.dto.login.LoginResponseDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterRequestDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterResponseDto;
 import com.literandltx.jwtoauthdemo.security.AuthenticationService;
+import com.literandltx.jwtoauthdemo.security.SecurityConstants;
 import jakarta.validation.Valid;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/auth")
 public class AuthenticationController {
 
+    private final JwtConfig jwtConfig;
+    private final WebPropertiesConfig webPropertiesConfig;
     private final AuthenticationService authenticationService;
 
     @PostMapping("/register")
@@ -26,8 +41,21 @@ public class AuthenticationController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponseDto> login() {
-        return null;
+    public ResponseEntity<LoginResponseDto> login(@RequestBody @Valid LoginRequestDto requestDto) {
+        AuthTokenDto tokens = authenticationService.login(requestDto);
+
+        ResponseCookie cookie = ResponseCookie.from(SecurityConstants.REFRESH_TOKEN_COOKIE_NAME, tokens.refreshToken())
+                .httpOnly(true)
+                .secure(webPropertiesConfig.cookie().secure())
+                .path("/api/auth")
+                .sameSite(webPropertiesConfig.cookie().sameSite())
+                .maxAge(Duration.ofMillis(jwtConfig.refresh().expiration()))
+                .build();
+
+        LoginResponseDto response = new LoginResponseDto(tokens.accessToken());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(response);
     }
 
     @PostMapping("/refresh")
@@ -41,8 +69,9 @@ public class AuthenticationController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<AuthResponseDto> me() {
-        return null;
+//    public ResponseEntity<AuthResponseDto> me() {
+    public ResponseEntity<String> me() {
+        return ResponseEntity.ok().body("me");
     }
 
 }
