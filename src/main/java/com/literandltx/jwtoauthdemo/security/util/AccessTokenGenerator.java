@@ -5,13 +5,11 @@ import com.literandltx.jwtoauthdemo.model.Role;
 import com.literandltx.jwtoauthdemo.model.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
-
 import javax.crypto.SecretKey;
-import javax.xml.crypto.Data;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.function.Function;
@@ -61,7 +59,7 @@ public class AccessTokenGenerator {
     }
 
     public String getUsername(String token) {
-        return getClaimFromToken(token, Claims::getSubject);
+        return getClaimFromToken(token, claims -> claims.get("email", String.class));
     }
 
     private <T> T getClaimFromToken(String token, Function<Claims, T> claimsResolver) {
