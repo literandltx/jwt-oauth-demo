@@ -17,11 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
@@ -59,8 +55,23 @@ public class AuthenticationController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<AuthResponseDto> refresh() {
-        return null;
+    public ResponseEntity<LoginResponseDto> refresh(
+            @CookieValue(name = SecurityConstants.REFRESH_TOKEN_COOKIE_NAME) String refreshToken
+    ) {
+        AuthTokenDto tokens = authenticationService.refresh(refreshToken);
+
+        ResponseCookie cookie = ResponseCookie.from(SecurityConstants.REFRESH_TOKEN_COOKIE_NAME, tokens.refreshToken())
+                .httpOnly(true)
+                .secure(webPropertiesConfig.cookie().secure())
+                .path("/api/auth")
+                .sameSite(webPropertiesConfig.cookie().sameSite())
+                .maxAge(Duration.ofMillis(jwtConfig.refresh().expiration()))
+                .build();
+
+        LoginResponseDto response = new LoginResponseDto(tokens.accessToken());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(response);
     }
 
     @PostMapping("/logout")

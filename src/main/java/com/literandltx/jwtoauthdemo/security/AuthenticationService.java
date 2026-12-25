@@ -3,8 +3,10 @@ package com.literandltx.jwtoauthdemo.security;
 import com.literandltx.jwtoauthdemo.config.env.JwtConfig;
 import com.literandltx.jwtoauthdemo.dto.AuthTokenDto;
 import com.literandltx.jwtoauthdemo.dto.login.LoginRequestDto;
+import com.literandltx.jwtoauthdemo.dto.login.LoginResponseDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterRequestDto;
 import com.literandltx.jwtoauthdemo.dto.register.RegisterResponseDto;
+import com.literandltx.jwtoauthdemo.exception.custom.TokenRefreshException;
 import com.literandltx.jwtoauthdemo.exception.custom.UserAlreadyExistsException;
 import com.literandltx.jwtoauthdemo.mapper.UserMapper;
 import com.literandltx.jwtoauthdemo.model.RefreshToken;
@@ -23,10 +25,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -60,48 +65,76 @@ public class AuthenticationService {
 
         User savedUser = userRepository.save(user);
         log.info("User registered with id: {} and email: {}", savedUser.getId(), savedUser.getEmail());
-
         return userMapper.toResponseDto(savedUser);
     }
 
     public AuthTokenDto login(LoginRequestDto request) {
-        log.info("Attempting authentication for user: {}", request.email());
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+        } catch (AuthenticationException e) {
+            log.warn("Login failed: reason={}", e.getClass().getSimpleName());
+            throw e;
+        }
 
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.email(),
-                        request.password()
-                )
-        );
-
-        String username = authentication.getName();
-        log.info("User successfully authenticated: {}", username);
-
-        User user = userRepository.findByEmail(username)
-                .orElseThrow(() -> {
-                    log.error("Authenticated user not found in database: {}", username);
-                    return new RuntimeException("User not found");
-                });
+        User user = (User) authentication.getPrincipal();
 
         String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
         String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
 
-        log.info("Attempting refresh and access tokens generation: {}", username);
-
-        RefreshToken refreshToken = RefreshToken.builder()
+        refreshTokenRepository.save(RefreshToken.builder()
                 .user(user)
                 .tokenHash(TokenHashUtil.sha256(refreshTokenString))
                 .expiresAt(Instant.now().plusMillis(jwtConfig.refresh().expiration()))
-                .build();
+                .build());
 
-        refreshTokenRepository.save(refreshToken);
-        log.info("Generated new access and refresh tokens for user: {}", username);
-
+        log.info("Login succeeded: userId={}", user.getId());
         return new AuthTokenDto(accessTokenString, refreshTokenString);
     }
 
-    public void refresh() {
+    @Transactional(noRollbackFor = TokenRefreshException.class)
+    public AuthTokenDto refresh(String oldRefreshTokenRaw) {
+        String oldRefreshTokenHash = TokenHashUtil.sha256(oldRefreshTokenRaw);
 
+        RefreshToken oldRefreshToken = refreshTokenRepository.findByTokenHash(oldRefreshTokenHash)
+                .orElseThrow(() -> new TokenRefreshException("Invalid refresh token"));
+
+        User user = oldRefreshToken.getUser();
+
+        if (oldRefreshToken.isRevoked()) {
+            if (oldRefreshToken.getReplacedByHash() != null) {
+                log.warn("Refresh token reuse detected, revoking all tokens: userId={}, tokenId={}",
+                        user.getId(), oldRefreshToken.getId());
+                refreshTokenRepository.revokeAllByUserId(user.getId());
+            } else {
+                log.warn("Token refresh failed: reason=revoked, userId={}, tokenId={}",
+                        user.getId(), oldRefreshToken.getId());
+            }
+            throw new TokenRefreshException("Invalid refresh token");
+        }
+
+        if (oldRefreshToken.isExpired()) {
+            log.info("Token refresh failed: reason=expired, userId={}", user.getId());
+            throw new TokenRefreshException("Refresh token has expired");
+        }
+
+        String newRefreshTokenRaw = refreshTokenGenerator.generateRefreshToken();
+        String newRefreshTokenHash = TokenHashUtil.sha256(newRefreshTokenRaw);
+
+        oldRefreshToken.setRevoked(true);
+        oldRefreshToken.setReplacedByHash(newRefreshTokenHash);
+
+        refreshTokenRepository.save(RefreshToken.builder()
+                .user(user)
+                .tokenHash(newRefreshTokenHash)
+                .expiresAt(Instant.now().plusMillis(jwtConfig.refresh().expiration()))
+                .build());
+
+        String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
+
+        log.info("Token refreshed: userId={}", user.getId());
+        return new AuthTokenDto(accessTokenString, newRefreshTokenRaw);
     }
 
     public void logout() {
