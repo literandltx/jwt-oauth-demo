@@ -146,6 +146,20 @@ public class AuthenticationService {
                 });
     }
 
+    @Transactional
+    public AuthTokenDto issueTokens(User user) {
+        String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
+        String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
+
+        refreshTokenRepository.save(RefreshToken.builder()
+                .user(user)
+                .tokenHash(TokenHashUtil.sha256(refreshTokenString))
+                .expiresAt(Instant.now().plusMillis(jwtConfig.refresh().expiration()))
+                .build());
+
+        return new AuthTokenDto(accessTokenString, refreshTokenString);
+    }
+
     private void checkEmailAvailability(String email) {
         if (userRepository.existsByEmail(email)) {
             log.warn("Operation failed. The email '{}' is already in use.", email);

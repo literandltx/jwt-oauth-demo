@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:./src/main/resources/application-secrets.yml
   application:
     name: jwt-oauth-demo
   datasource:
@@ -13,6 +15,15 @@ spring:
   data:
     connect-timeout: 5s
     timeout: 2s
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:placeholder}
+            client-secret: ${GOOGLE_CLIENT_SECRET:placeholder}
+            redirect-uri: "{baseUrl}/api/auth/login/oauth2/code/{registrationId}"
+            scope: openid, profile, email
 
 jwt:
   refresh:
@@ -29,3 +40,8 @@ web:
   cookie:
     secure: true
     same-site: None
+
+logging:
+  level:
+    org.springframework.security: DEBUG
+    org.springframework.security.oauth2: TRACE
