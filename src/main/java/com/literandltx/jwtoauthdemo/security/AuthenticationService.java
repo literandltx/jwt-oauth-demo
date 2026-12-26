@@ -116,6 +116,12 @@ public class AuthenticationService {
             throw new TokenRefreshException("Refresh token has expired");
         }
 
+        if (user.isDeleted()) {
+            log.warn("Token refresh failed: reason=user_deleted, userId={}", user.getId());
+            refreshTokenRepository.revokeAllByUserId(user.getId());
+            throw new TokenRefreshException("Invalid refresh token");
+        }
+
         String newRefreshTokenRaw = refreshTokenGenerator.generateRefreshToken();
         String newRefreshTokenHash = TokenHashUtil.sha256(newRefreshTokenRaw);
 
