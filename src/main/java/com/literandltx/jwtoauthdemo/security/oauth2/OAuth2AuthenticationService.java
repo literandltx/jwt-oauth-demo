@@ -17,6 +17,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,12 +47,17 @@ public class OAuth2AuthenticationService {
     }
 
     private User linkOrCreateUser(String provider, String providerUserId, String email) {
-        User user = (email != null && !email.isBlank())
-                ? userRepository.findByEmail(email)
-                        .map(this::ensureActiveUser)
-                        .map(this::claimIfUnverified)
-                        .orElseGet(() -> createUser(email))
-                : createUser(fallbackEmail(provider, providerUserId));
+        if (email == null || email.isBlank()) {
+            log.warn("OAuth2 login rejected: missing email for provider={}, providerUserId={}", provider, providerUserId);
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("email_not_found", "Email is required to sign in with OAuth2", null)
+            );
+        }
+
+        User user = userRepository.findByEmail(email)
+                .map(this::ensureActiveUser)
+                .map(this::claimIfUnverified)
+                .orElseGet(() -> createUser(email));
 
         OAuthAccount oauthAccount = OAuthAccount.builder()
                 .user(user)
@@ -94,10 +101,6 @@ public class OAuth2AuthenticationService {
             user.setEmailVerified(true);
         }
         return user;
-    }
-
-    private String fallbackEmail(String provider, String providerUserId) {
-        return provider + "_" + providerUserId + "@oauth.local";
     }
 
 }
