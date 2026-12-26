@@ -18,6 +18,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -30,6 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccessHandler {
 
     private final OAuth2AuthenticationService oAuth2AuthenticationService;
+    private final OAuth2AuthenticationFailureHandler failureHandler;
     private final WebPropertiesConfig webPropertiesConfig;
     private final JwtConfig jwtConfig;
     private final JsonMapper jsonMapper;
@@ -55,12 +57,17 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         OAuth2User oAuth2User = oauthToken.getPrincipal();
         String provider = oauthToken.getAuthorizedClientRegistrationId();
         String providerUserId = oAuth2User.getName();
-        String email = oAuth2User.getAttribute("email");
+        String email = Boolean.TRUE.equals(oAuth2User.<Boolean>getAttribute("email_verified"))
+                ? oAuth2User.getAttribute("email")
+                : null;
 
-        log.debug("OAuth2 login principal details: provider={}, providerUserId={}",
-                provider, providerUserId);
-
-        AuthTokenDto tokens = oAuth2AuthenticationService.login(provider, providerUserId, email);
+        AuthTokenDto tokens;
+        try {
+            tokens = oAuth2AuthenticationService.login(provider, providerUserId, email);
+        } catch (AuthenticationException e) {
+            failureHandler.onAuthenticationFailure(request, response, e);
+            return;
+        }
 
         ResponseCookie refreshCookie = refreshCookie(
                 tokens.refreshToken(),
@@ -72,8 +79,7 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.toString());
 
-        LoginResponseDto body = new LoginResponseDto(tokens.accessToken());
-        jsonMapper.writeValue(response.getWriter(), body);
+        jsonMapper.writeValue(response.getWriter(), new LoginResponseDto(tokens.accessToken()));
     }
 
     private ResponseCookie refreshCookie(String value, Duration maxAge) {

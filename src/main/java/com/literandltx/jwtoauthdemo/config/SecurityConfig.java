@@ -2,6 +2,7 @@ package com.literandltx.jwtoauthdemo.config;
 
 import com.literandltx.jwtoauthdemo.config.env.WebPropertiesConfig;
 import com.literandltx.jwtoauthdemo.security.JwtAuthenticationFilter;
+import com.literandltx.jwtoauthdemo.security.oauth2.providers.GitHubOAuth2UserService;
 import com.literandltx.jwtoauthdemo.security.oauth2.OAuth2AuthenticationFailureHandler;
 import com.literandltx.jwtoauthdemo.security.oauth2.OAuth2AuthenticationSuccessHandler;
 import java.util.List;
@@ -65,7 +66,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity httpSecurity,
             OAuth2AuthenticationSuccessHandler successHandler,
-            OAuth2AuthenticationFailureHandler failureHandler
+            OAuth2AuthenticationFailureHandler failureHandler,
+            GitHubOAuth2UserService gitHubUserService
     ) throws Exception {
         httpSecurity
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -79,6 +81,9 @@ public class SecurityConfig {
                 .oauth2Login(oauth2 -> oauth2
                         .redirectionEndpoint(redirection -> redirection
                                 .baseUri("/api/auth/login/oauth2/code/*")
+                        )
+                        .userInfoEndpoint(userInfo -> userInfo
+                                .userService(gitHubUserService)
                         )
                         .successHandler(successHandler)
                         .failureHandler(failureHandler)
