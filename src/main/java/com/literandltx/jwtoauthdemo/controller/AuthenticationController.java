@@ -79,11 +79,17 @@ public class AuthenticationController {
                 .build();
     }
 
+//    @GetMapping("/me")
+//    public ResponseEntity<UserResponseDto> me(@AuthenticationPrincipal User user) {
+//        UserResponseDto response = userService.me(user);
+//        return ResponseEntity
+//                .ok(response);
+//    }
+
     @GetMapping("/me")
-    public ResponseEntity<UserResponseDto> me(@AuthenticationPrincipal User user) {
-        UserResponseDto response = userService.me(user);
+    public ResponseEntity<String> me() {
         return ResponseEntity
-                .ok(response);
+                .ok("SUCCESS");
     }
 
     private ResponseCookie refreshCookie(String value, Duration maxAge) {
