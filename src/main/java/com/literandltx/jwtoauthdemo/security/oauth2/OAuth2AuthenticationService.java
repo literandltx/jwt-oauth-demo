@@ -6,6 +6,7 @@ import com.literandltx.jwtoauthdemo.model.Role;
 import com.literandltx.jwtoauthdemo.model.RoleName;
 import com.literandltx.jwtoauthdemo.model.User;
 import com.literandltx.jwtoauthdemo.repository.OAuthAccountRepository;
+import com.literandltx.jwtoauthdemo.repository.RefreshTokenRepository;
 import com.literandltx.jwtoauthdemo.repository.RoleRepository;
 import com.literandltx.jwtoauthdemo.repository.UserRepository;
 import com.literandltx.jwtoauthdemo.security.AuthenticationService;
@@ -25,8 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class OAuth2AuthenticationService {
 
     private final UserRepository userRepository;
-    private final OAuthAccountRepository oauthAccountRepository;
     private final RoleRepository roleRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final OAuthAccountRepository oauthAccountRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationService authenticationService;
 
@@ -46,6 +48,7 @@ public class OAuth2AuthenticationService {
         User user = (email != null && !email.isBlank())
                 ? userRepository.findByEmail(email)
                         .map(this::ensureActiveUser)
+                        .map(this::claimIfUnverified)
                         .orElseGet(() -> createUser(email))
                 : createUser(fallbackEmail(provider, providerUserId));
 
@@ -67,6 +70,7 @@ public class OAuth2AuthenticationService {
 
         User newUser = User.builder()
                 .email(email)
+                .emailVerified(true)
                 .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .roles(Set.of(userRole))
                 .build();
@@ -83,7 +87,17 @@ public class OAuth2AuthenticationService {
         return user;
     }
 
+    private User claimIfUnverified(User user) {
+        if (!user.isEmailVerified()) {
+            user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+            refreshTokenRepository.revokeAllByUserId(user.getId());
+            user.setEmailVerified(true);
+        }
+        return user;
+    }
+
     private String fallbackEmail(String provider, String providerUserId) {
         return provider + "_" + providerUserId + "@oauth.local";
     }
+
 }
