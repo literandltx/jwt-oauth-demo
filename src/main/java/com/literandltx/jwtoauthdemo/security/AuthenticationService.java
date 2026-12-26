@@ -24,6 +24,7 @@ import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -80,6 +81,11 @@ public class AuthenticationService {
         }
 
         User user = (User) authentication.getPrincipal();
+
+        if (user != null && !user.isEmailVerified()) {
+            log.warn("Login failed: reason=email_not_verified, userId={}", user.getId());
+            throw new DisabledException("Email is not verified");
+        }
 
         String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
         String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
