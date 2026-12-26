@@ -18,6 +18,7 @@ import com.literandltx.jwtoauthdemo.repository.UserRepository;
 import com.literandltx.jwtoauthdemo.security.util.AccessTokenGenerator;
 import com.literandltx.jwtoauthdemo.security.util.RefreshTokenGenerator;
 import com.literandltx.jwtoauthdemo.security.util.TokenHashUtil;
+import com.literandltx.jwtoauthdemo.service.EmailVerificationService;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public class AuthenticationService {
     private final AccessTokenGenerator accessTokenGenerator;
     private final RefreshTokenGenerator refreshTokenGenerator;
     private final AuthenticationManager authenticationManager;
+    private final EmailVerificationService emailVerificationService;
 
     private final UserMapper userMapper;
     private final UserRepository userRepository;
@@ -61,6 +63,8 @@ public class AuthenticationService {
         );
 
         User savedUser = userRepository.save(user);
+        emailVerificationService.sendVerification(savedUser);
+
         log.info("User registered with id: {} and email: {}", savedUser.getId(), savedUser.getEmail());
         return userMapper.toResponseDto(savedUser);
     }
