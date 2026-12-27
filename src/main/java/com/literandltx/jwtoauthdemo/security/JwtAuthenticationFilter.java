@@ -33,8 +33,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String token = getToken(request);
 
-        try {
-            if (token != null && jwtGenerator.isAccessTokenValid(token)) {
+        if (token != null) {
+            try {
                 String username = jwtGenerator.getUsername(token);
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
@@ -49,9 +49,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             .getContext()
                             .setAuthentication(authentication);
                 }
+            } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
+                SecurityContextHolder.clearContext();
             }
-        } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
-            SecurityContextHolder.clearContext();
         }
 
         filterChain.doFilter(request, response);
