@@ -50,7 +50,6 @@ public class RefreshToken {
     @Column(nullable = false)
     private boolean revoked = false;
 
-    // used for refresh token rotation(Reuse detection / chain inspection / auditing)
     @Column(name = "replaced_by_hash", length = 64)
     private String replacedByHash;
 
@@ -66,10 +65,6 @@ public class RefreshToken {
 
     public boolean isExpired() {
         return Instant.now().isAfter(expiresAt);
-    }
-
-    public boolean isUsable() {
-        return !revoked && !isExpired();
     }
 
 }

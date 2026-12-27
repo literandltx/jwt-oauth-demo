@@ -49,9 +49,8 @@ public class AuthenticationService {
     private final RoleRepository roleRepository;
     private final RefreshTokenRepository refreshTokenRepository;
 
+    @Transactional
     public RegisterResponseDto register(RegisterRequestDto request) {
-        log.info("Attempting to register new user with email: {}", request.email());
-
         checkEmailAvailability(request.email());
 
         Role userRole = roleRepository.findByName(RoleName.USER)
@@ -66,7 +65,7 @@ public class AuthenticationService {
         User savedUser = userRepository.save(user);
         emailVerificationService.sendVerification(savedUser);
 
-        log.info("User registered with id: {} and email: {}", savedUser.getId(), savedUser.getEmail());
+        log.info("User registered: userId={}", savedUser.getId());
         return userMapper.toResponseDto(savedUser);
     }
 

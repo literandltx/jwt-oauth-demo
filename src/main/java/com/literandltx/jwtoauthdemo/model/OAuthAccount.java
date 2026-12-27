@@ -36,6 +36,6 @@ public class OAuthAccount {
     private String provider;          // "google", "github"
 
     @Column(name = "provider_user_id", nullable = false)
-    private String providerUserId;    // sub -- Google
+    private String providerUserId;
 
 }

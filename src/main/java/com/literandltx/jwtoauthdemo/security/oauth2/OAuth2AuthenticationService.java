@@ -1,6 +1,8 @@
 package com.literandltx.jwtoauthdemo.security.oauth2;
 
 import com.literandltx.jwtoauthdemo.dto.AuthTokenDto;
+import com.literandltx.jwtoauthdemo.email.EmailService;
+import com.literandltx.jwtoauthdemo.email.strategy.GreetingEmail;
 import com.literandltx.jwtoauthdemo.model.OAuthAccount;
 import com.literandltx.jwtoauthdemo.model.Role;
 import com.literandltx.jwtoauthdemo.model.RoleName;
@@ -33,6 +35,7 @@ public class OAuth2AuthenticationService {
     private final OAuthAccountRepository oauthAccountRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationService authenticationService;
+    private final EmailService emailService;
 
     @Transactional
     public AuthTokenDto login(String provider, String providerUserId, String email) {
@@ -83,6 +86,7 @@ public class OAuth2AuthenticationService {
                 .build();
 
         User savedUser = userRepository.save(newUser);
+        emailService.send(savedUser.getEmail(), new GreetingEmail());
         log.info("Registered new user via OAuth2: userId={}", savedUser.getId());
         return savedUser;
     }
@@ -99,6 +103,7 @@ public class OAuth2AuthenticationService {
             user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
             refreshTokenRepository.revokeAllByUserId(user.getId());
             user.setEmailVerified(true);
+            emailService.send(user.getEmail(), new GreetingEmail());
         }
         return user;
     }

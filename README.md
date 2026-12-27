@@ -6,7 +6,7 @@
 - **Start Login — GitHub:** `GET /oauth2/authorization/github`
 - **Google Callback (redirect URI):** `GET /api/auth/login/oauth2/code/google`
 - **GitHub Callback (Redirect URI):** `GET /api/auth/login/oauth2/code/github`
-- **Verify email (mock):** `GET /api/auth/verify-email?token=...`
+- **Verify email:** `GET /api/auth/verify-email?token=...`
 
 #### Flow
 1. The client opens the start login URL.
@@ -20,7 +20,7 @@ A failed login returns `401` with `{"error":"oauth_login_failed"}`.
 #### Account linking
 - **Provider account already linked:** sign in as that user.
 - **Verified local email:** link the provider, keep the password.
-- **Unverified local email:** link the provider, replace the password, revoke refresh tokens, mark the email as verified.
+- **Unverified local email** (registered with a password, verification link never used): link the provider, replace the password, revoke refresh tokens, mark the email as verified.
 - **No local account:** create a verified user with a random password.
 - **Deleted user:** login is rejected.
 
@@ -47,16 +47,23 @@ Google and GitHub accounts with the same verified email share one user.
 - `X-Forwarded-For` is used only when the request comes from a trusted proxy.
 - If the limiter filter fails, the request is allowed.
 
+#### Emails
+- Registration with a password sends a verification link (valid for 24 hours, single use).
+- A welcome email is sent once: after verification, or after OAuth registration or linking to an unverified account.
+- Delivery is asynchronous, after the database commit. Failures are only logged.
+- `app.mail.provider` selects `smtp` or `log` (local development).
+
 #### Setup
 - Register each callback URL (with `http://localhost:8080`) in Google Cloud Console and the GitHub OAuth App.
 - GitHub requires the `user:email` scope.
 
 #### Known limitations
-- Email verification is a mock: the link is written to the log and tokens are lost on restart.
+- There is no endpoint to resend the verification email.
+- Email delivery failures are only logged and not retried.
 - Unverified users can still log in with a password.
 - HTTP Basic is still enabled.
 - There is no password reset, so OAuth-created users cannot set a password.
-- There is no email normalization/validation
+- There is no email normalization or validation.
 - Rate limit counters are in memory: they reset on restart and are not shared between instances.
 - The burst limit caps one IP at about 60 requests per minute, so the IP limit of 100 is rarely reached.
 - `/login` has no stricter brute-force limit of its own.
