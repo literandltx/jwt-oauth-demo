@@ -89,17 +89,9 @@ public class AuthenticationService {
 //            throw new DisabledException("Email is not verified");
 //        }
 
-        String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
-        String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
-
-        refreshTokenRepository.save(RefreshToken.builder()
-                .user(user)
-                .tokenHash(TokenHashUtil.sha256(refreshTokenString))
-                .expiresAt(Instant.now().plusMillis(jwtConfig.refresh().expiration()))
-                .build());
-
+        AuthTokenDto tokens = issueTokens(user);
         log.info("Login succeeded: userId={}", user.getId());
-        return new AuthTokenDto(accessTokenString, refreshTokenString);
+        return tokens;
     }
 
     @Transactional(noRollbackFor = TokenRefreshException.class)
