@@ -82,10 +82,12 @@ public class AuthenticationService {
 
         User user = (User) authentication.getPrincipal();
 
-        if (user != null && !user.isEmailVerified()) {
-            log.warn("Login failed: reason=email_not_verified, userId={}", user.getId());
-            throw new DisabledException("Email is not verified");
-        }
+        // TODO: Replace hard login block with limited-access role (e.g., ROLE_UNVERIFIED)
+        // so unverified users can still resend the verification email or update their address.
+//        if (user != null && !user.isEmailVerified()) {
+//            log.warn("Login failed: reason=email_not_verified, userId={}", user.getId());
+//            throw new DisabledException("Email is not verified");
+//        }
 
         String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
         String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
