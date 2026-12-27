@@ -11,6 +11,7 @@ import com.literandltx.jwtoauthdemo.dto.register.RegisterResponseDto;
 import com.literandltx.jwtoauthdemo.model.User;
 import com.literandltx.jwtoauthdemo.security.AuthenticationService;
 import com.literandltx.jwtoauthdemo.security.util.SecurityConstants;
+import com.literandltx.jwtoauthdemo.service.EmailVerificationService;
 import com.literandltx.jwtoauthdemo.service.UserService;
 import jakarta.validation.Valid;
 import java.time.Duration;
@@ -31,6 +32,7 @@ public class AuthenticationController {
     private final WebPropertiesConfig webPropertiesConfig;
     private final AuthenticationService authenticationService;
     private final UserService userService;
+    private final EmailVerificationService emailVerificationService;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponseDto> register(@RequestBody @Valid RegisterRequestDto requestDto) {
@@ -77,6 +79,13 @@ public class AuthenticationController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
                 .build();
+    }
+
+    @GetMapping("/verify-email")
+    public ResponseEntity<Void> verifyEmail(@RequestParam String token) {
+        return emailVerificationService.verify(token)
+                ? ResponseEntity.noContent().build()
+                : ResponseEntity.badRequest().build();
     }
 
     @GetMapping("/me")

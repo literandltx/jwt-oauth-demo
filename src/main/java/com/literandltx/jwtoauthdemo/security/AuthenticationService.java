@@ -18,11 +18,13 @@ import com.literandltx.jwtoauthdemo.repository.UserRepository;
 import com.literandltx.jwtoauthdemo.security.util.AccessTokenGenerator;
 import com.literandltx.jwtoauthdemo.security.util.RefreshTokenGenerator;
 import com.literandltx.jwtoauthdemo.security.util.TokenHashUtil;
+import com.literandltx.jwtoauthdemo.service.EmailVerificationService;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -40,6 +42,7 @@ public class AuthenticationService {
     private final AccessTokenGenerator accessTokenGenerator;
     private final RefreshTokenGenerator refreshTokenGenerator;
     private final AuthenticationManager authenticationManager;
+    private final EmailVerificationService emailVerificationService;
 
     private final UserMapper userMapper;
     private final UserRepository userRepository;
@@ -61,6 +64,8 @@ public class AuthenticationService {
         );
 
         User savedUser = userRepository.save(user);
+        emailVerificationService.sendVerification(savedUser);
+
         log.info("User registered with id: {} and email: {}", savedUser.getId(), savedUser.getEmail());
         return userMapper.toResponseDto(savedUser);
     }
@@ -77,17 +82,16 @@ public class AuthenticationService {
 
         User user = (User) authentication.getPrincipal();
 
-        String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
-        String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
+        // TODO: Replace hard login block with limited-access role (e.g., ROLE_UNVERIFIED)
+        // so unverified users can still resend the verification email or update their address.
+//        if (user != null && !user.isEmailVerified()) {
+//            log.warn("Login failed: reason=email_not_verified, userId={}", user.getId());
+//            throw new DisabledException("Email is not verified");
+//        }
 
-        refreshTokenRepository.save(RefreshToken.builder()
-                .user(user)
-                .tokenHash(TokenHashUtil.sha256(refreshTokenString))
-                .expiresAt(Instant.now().plusMillis(jwtConfig.refresh().expiration()))
-                .build());
-
+        AuthTokenDto tokens = issueTokens(user);
         log.info("Login succeeded: userId={}", user.getId());
-        return new AuthTokenDto(accessTokenString, refreshTokenString);
+        return tokens;
     }
 
     @Transactional(noRollbackFor = TokenRefreshException.class)
@@ -114,6 +118,12 @@ public class AuthenticationService {
         if (oldRefreshToken.isExpired()) {
             log.info("Token refresh failed: reason=expired, userId={}", user.getId());
             throw new TokenRefreshException("Refresh token has expired");
+        }
+
+        if (user.isDeleted()) {
+            log.warn("Token refresh failed: reason=user_deleted, userId={}", user.getId());
+            refreshTokenRepository.revokeAllByUserId(user.getId());
+            throw new TokenRefreshException("Invalid refresh token");
         }
 
         String newRefreshTokenRaw = refreshTokenGenerator.generateRefreshToken();
@@ -144,6 +154,20 @@ public class AuthenticationService {
                     token.setRevoked(true);
                     log.info("Logout succeeded: userId={}", token.getUser().getId());
                 });
+    }
+
+    @Transactional
+    public AuthTokenDto issueTokens(User user) {
+        String refreshTokenString = refreshTokenGenerator.generateRefreshToken();
+        String accessTokenString = accessTokenGenerator.generateAccessToken(user, jwtConfig.expiration());
+
+        refreshTokenRepository.save(RefreshToken.builder()
+                .user(user)
+                .tokenHash(TokenHashUtil.sha256(refreshTokenString))
+                .expiresAt(Instant.now().plusMillis(jwtConfig.refresh().expiration()))
+                .build());
+
+        return new AuthTokenDto(accessTokenString, refreshTokenString);
     }
 
     private void checkEmailAvailability(String email) {

@@ -45,6 +45,7 @@ public class AccessTokenGenerator {
                 .compact();
     }
 
+    @Deprecated
     public boolean isAccessTokenValid(String token) {
         try {
             Jws<Claims> claimsJws = Jwts.parser()
