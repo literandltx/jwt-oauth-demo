@@ -1,6 +1,8 @@
 package com.literandltx.jwtoauthdemo.config;
 
 import com.literandltx.jwtoauthdemo.config.env.WebPropertiesConfig;
+import com.literandltx.jwtoauthdemo.ratelimit.InMemoryRateLimiter;
+import com.literandltx.jwtoauthdemo.ratelimit.RateLimitFilter;
 import com.literandltx.jwtoauthdemo.security.JwtAuthenticationFilter;
 import com.literandltx.jwtoauthdemo.security.oauth2.providers.GitHubOAuth2UserService;
 import com.literandltx.jwtoauthdemo.security.oauth2.OAuth2AuthenticationFailureHandler;
@@ -19,9 +21,9 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -43,6 +45,7 @@ public class SecurityConfig {
             "/api/public/**",
             "/oauth2/**",
             "/login/oauth2/**",
+            "/actuator/health",
             "/error",
     };
 
@@ -56,6 +59,7 @@ public class SecurityConfig {
 
     private final WebPropertiesConfig webPropertiesConfig;
     private final UserDetailsService userDetailsService;
+    private final InMemoryRateLimiter rateLimiter;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Bean
@@ -95,7 +99,8 @@ public class SecurityConfig {
                 )
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, OAuth2AuthorizationRequestRedirectFilter.class)
+                .addFilterAfter(new RateLimitFilter(rateLimiter), JwtAuthenticationFilter.class);
 
         return httpSecurity
                 .userDetailsService(userDetailsService)
@@ -114,6 +119,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(webPropertiesConfig.cors().allowedOrigins());
         configuration.setAllowedMethods(ALLOWED_METHODS);
         configuration.setAllowedHeaders(ALLOWED_HEADERS);
+        configuration.setExposedHeaders(List.of("Retry-After"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

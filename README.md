@@ -1,4 +1,3 @@
-
 ## Google OAuth2 Authentication Flow
 
 #### Endpoints
@@ -32,6 +31,22 @@ Google and GitHub accounts with the same verified email share one user.
 - A temporary HTTP session holds `state` during the flow and is invalidated after login.
 - Expired refresh tokens are deleted daily at 03:00 UTC, after a 7-day retention period.
 
+#### Rate Limiting
+`RateLimitFilter` limits requests to all endpoints except `/actuator/health`, using fixed window counters.
+
+| Limit | Applies to | Threshold | Key |
+|---|---|---|---|
+| IP | every request | 100 per 60 s | `rate:ip:{ip}` |
+| User | authenticated requests | 300 per 60 s | `rate:user:{userId}` |
+| Burst | every request | 10 per 10 s | `rate:burst:{ip}` |
+
+- A request is counted only if all applicable limits allow it.
+- A blocked request gets `429 Too Many Requests` with a `Retry-After` header (seconds) and is logged:
+  `{"status":"error","message":"Too many requests","retryAfter":<seconds>}`
+- An invalid JWT is treated as anonymous, so only the IP and burst limits apply.
+- `X-Forwarded-For` is used only when the request comes from a trusted proxy.
+- If the limiter filter fails, the request is allowed.
+
 #### Setup
 - Register each callback URL (with `http://localhost:8080`) in Google Cloud Console and the GitHub OAuth App.
 - GitHub requires the `user:email` scope.
@@ -41,6 +56,10 @@ Google and GitHub accounts with the same verified email share one user.
 - Unverified users can still log in with a password.
 - HTTP Basic is still enabled.
 - There is no password reset, so OAuth-created users cannot set a password.
+- There is no email normalization/validation
+- Rate limit counters are in memory: they reset on restart and are not shared between instances.
+- The burst limit caps one IP at about 60 requests per minute, so the IP limit of 100 is rarely reached.
+- `/login` has no stricter brute-force limit of its own.
 
 ## Source
 - [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725.html)
@@ -52,3 +71,6 @@ Google and GitHub accounts with the same verified email share one user.
 - [oauth2](https://docs.spring.io/spring-boot/reference/security/oauth2.html)
 - [Spring Security – OAuth2 Login](https://www.baeldung.com/spring-security-5-oauth2-login)
 - [Implementing OAuth2 with Spring Boot](https://medium.com/@yasiffkhan/implementing-oauth2-with-spring-boot-46a3ecf87911)
+
+- [Scalable rate limiter](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/)
+- [Rate limiters](https://stripe.com/blog/rate-limiters)
